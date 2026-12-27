@@ -1,233 +1,301 @@
-# Kotlin Android Scaffold Template
+# Video Stream Player
 
-A GitHub Actions template that generates a minimal Kotlin Android app, commits the generated files to your repository, and builds a debug APK.
+A simple Android video streaming app built with Kotlin and AndroidX Media3 ExoPlayer.
 
-The template is intended for empty or demo repositories. It overwrites the generated Android project files each time it runs.
+The app plays a video stream from a URL. The URL can be selected from a local text file, entered manually, pasted from the clipboard, or chosen from a list of recently played URLs.
 
-## What This Template Does
+## Features
 
-When you run the workflow, it:
-
-1. Prompts for an app name and an optional package name.
-2. Generates a minimal Kotlin Android project.
-3. Generates the Gradle wrapper.
-4. Commits the generated files back to the repository.
-5. Builds a debug APK with Gradle.
-6. Uploads the APK as a workflow artifact.
+- Play HLS (`.m3u8`), DASH (`.mpd`), and progressive video URLs supported by ExoPlayer
+- Select a stream URL from a plain text file using Android's Storage Access Framework
+- Enter or paste a stream URL manually
+- Remember the last played URL across app restarts
+- Keep a history of the 10 most recent URLs
+- Hide the status bar and navigation bar for immersive fullscreen playback
+- Hide the on-screen buttons automatically while video is playing
+- Show the buttons again when playback is paused or fails
+- No storage permission required
+- No internet permission prompt; only the standard `INTERNET` permission is declared
 
 ## Requirements
 
-- A repository created from this template.
-- GitHub Actions enabled for the repository.
-- Permission to run workflows and push to the selected branch.
-- The default branch must allow pushes from GitHub Actions, or branch protection must be configured to allow the workflow to bypass it.
+- Android Studio
+- Android SDK 35
+- Minimum Android version: Android 7.0 (API 24)
+- JDK 17
+- Internet connection for streaming
 
-## How to Use This Template
+## Dependencies
 
-### 1. Create a repository from the template
+The app uses the following main dependencies:
 
-On the template repository page:
-
-1. Click **Use this template**.
-2. Select **Create a new repository**.
-3. Choose an owner, repository name, and visibility.
-4. Click **Create repository**.
-
-### 2. Open the workflow
-
-In your new repository:
-
-1. Open the **Actions** tab.
-2. Select **Scaffold and Build Kotlin Android App**.
-3. Click **Run workflow**.
-
-### 3. Enter the app details
-
-The workflow form asks for:
-
-| Input | Required | Default | Description |
-|---|---|---|---|
-| `app_name` | Yes | `ScaffoldApp` | The name used for the generated Android project and launcher label. |
-| `package_name` | No | Derived | The Android package name and application ID, for example `com.mycompany.myapp`. |
-
-If `package_name` is left blank, the workflow derives one from the app name:
-
-```text
-com.example.<lowercase-app-name>
+```kotlin
+implementation("androidx.core:core-ktx:1.15.0")
+implementation("androidx.appcompat:appcompat:1.7.0")
+implementation("androidx.activity:activity-ktx:1.9.3")
+implementation("androidx.media3:media3-exoplayer:1.4.1")
+implementation("androidx.media3:media3-ui:1.4.1")
+implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
 ```
 
-For example, an app name of `My Notes` produces:
+The `media3-exoplayer-hls` module is required for `.m3u8` HLS streams. Without it, playback fails with:
 
 ```text
-com.example.mynotes
+java.lang.ClassNotFoundException: androidx.media3.exoplayer.hls
 ```
 
-### 4. Run the workflow
+For DASH (`.mpd`) streams, add:
 
-Click **Run workflow** to start the scaffold and build jobs.
+```kotlin
+implementation("androidx.media3:media3-exoplayer-dash:1.4.1")
+```
 
-The `scaffold` job creates and commits the Android project. The `build` job then checks out the latest branch and runs:
+## Project structure
+
+```text
+VideoStreamPlayer/
+├── settings.gradle.kts
+├── build.gradle.kts
+├── gradle.properties
+├── gradle/
+│   └── wrapper/
+│       └── gradle-wrapper.properties
+├── gradlew
+├── gradlew.bat
+├── README.md
+├── sample/
+│   └── stream_url.txt
+└── app/
+    ├── build.gradle.kts
+    └── src/
+        └── main/
+            ├── AndroidManifest.xml
+            ├── java/
+            │   └── com/
+            │       └── example/
+            │           └── videoplayer/
+            │               └── MainActivity.kt
+            └── res/
+                ├── layout/
+                │   └── activity_main.xml
+                └── values/
+                    ├── strings.xml
+                    └── themes.xml
+```
+
+## URL file example
+
+Create a plain text file named `stream_url.txt`.
+
+The file must contain only the stream URL, with no labels, comments, or quotation marks:
+
+```text
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+```
+
+A copy is included in this repository:
+
+```text
+sample/stream_url.txt
+```
+
+The public test URL above is a sample HLS stream. Replace it with your own stream URL.
+
+### Where to put the file on the device
+
+The app uses Android's system file picker, so the file can be placed in any folder the picker can access, including:
+
+- `Downloads`
+- `Documents`
+- The root of internal storage
+
+On a physical device, copy `stream_url.txt` to the Downloads folder. On an emulator, drag the file onto the emulator window or use Android Studio's Device Explorer to place it in `/sdcard/Download/`.
+
+### Supported file contents
+
+Valid examples:
+
+```text
+https://example.com/live/stream.m3u8
+```
+
+```text
+https://example.com/video/video.mp4
+```
+
+```text
+https://example.com/stream/manifest.mpd
+```
+
+Invalid examples:
+
+```text
+My video: https://example.com/video.mp4
+```
+
+```text
+"https://example.com/video.mp4"
+```
+
+```text
+www.example.com/video.mp4
+```
+
+The URL must begin with `http://` or `https://`. HTTPS is strongly recommended.
+
+## How to use the app
+
+### Select a URL file
+
+1. Launch the app.
+2. Tap **Select URL file**.
+3. Choose the `stream_url.txt` file from the system file picker.
+4. Playback starts automatically.
+
+The URL text is read from the file and saved in `SharedPreferences`. On later launches, the app plays the saved URL automatically. You do not need to reselect the file.
+
+### Enter or paste a URL
+
+1. Tap **Enter URL**.
+2. Type a stream URL, long-press the text field and choose **Paste**, or tap **Paste from clipboard**.
+3. Tap **Play**.
+
+The URL is validated, saved, and played immediately.
+
+### Use recent URLs
+
+1. Tap **Recent**.
+2. Select any URL from the list.
+
+The app stores the 10 most recent URLs. Duplicate URLs are moved to the top instead of being added twice. The most recently played URL appears first.
+
+## Playback controls
+
+The app uses Media3's default `PlayerView` controller. Tap the video to show the playback controls, including:
+
+- Play and pause
+- Seek bar
+- Current position and duration
+- Fullscreen-style immersive playback
+
+The app's own buttons are hidden while video is playing. They reappear when playback is paused or when an error occurs.
+
+## Fullscreen behavior
+
+The app hides the Android status bar and navigation bar using immersive mode.
+
+The bars can be revealed temporarily by swiping from the edge of the screen. They hide again automatically.
+
+The activity re-hides the system bars after:
+
+- Returning from the file picker
+- Closing the URL dialog
+- Regaining window focus
+
+## Data storage
+
+The app stores two values in `SharedPreferences`:
+
+| Key | Purpose |
+|---|---|
+| `stream_url` | The most recently played stream URL |
+| `recent_urls` | A JSON array containing up to 10 recent URLs |
+
+No video files or stream contents are downloaded or stored.
+
+## Permissions
+
+The app declares only:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+```
+
+No storage permission is required. The user grants access to the selected text file through Android's Storage Access Framework.
+
+## Build and run
+
+1. Open the project in Android Studio.
+2. Allow Gradle sync to complete.
+3. Connect a device or start an emulator with internet access.
+4. Click **Run**.
+
+To build a debug APK from the command line:
 
 ```bash
 ./gradlew assembleDebug
 ```
 
-### 5. Download the APK
-
-After the workflow finishes:
-
-1. Open the completed workflow run.
-2. Scroll to the **Artifacts** section.
-3. Download `app-debug-apk`.
-4. Extract the archive to get `app-debug.apk`.
-
-## Generated Project Files
-
-The workflow creates or updates these files:
-
-```text
-.
-├── .github/
-│   ├── actions/
-│   │   └── scaffold-android/
-│   │       └── action.yml
-│   └── workflows/
-│       └── android-scaffold-build.yml
-├── app/
-│   ├── build.gradle.kts
-│   └── src/
-│       └── main/
-│           ├── AndroidManifest.xml
-│           └── java/
-│               └── <package path>/
-│                   └── MainActivity.kt
-├── build.gradle.kts
-├── settings.gradle.kts
-├── gradle.properties
-├── gradle/
-│   └── wrapper/
-├── gradlew
-└── gradlew.bat
-```
-
-## App Name Handling
-
-The app name is sanitized before it is used in the Android project:
-
-- Spaces and special characters are removed.
-- The result is used for the Gradle root project name.
-- The result is used for the Android launcher label.
-- If the sanitized name starts with a number, the derived package segment is prefixed with `app`.
-
-For example:
-
-| App name | Project name | Derived package |
-|---|---|---|
-| `My Notes` | `MyNotes` | `com.example.mynotes` |
-| `Demo App` | `DemoApp` | `com.example.demoapp` |
-| `123 App` | `123App` | `com.example.app123app` |
-
-## Package Name Handling
-
-If you provide `package_name`, it is normalized as follows:
-
-- Converted to lowercase.
-- Characters other than letters, numbers, and dots are removed.
-- Repeated dots are collapsed.
-- Leading and trailing dots are removed.
-
-Use a valid Java-style package name you control, such as:
-
-```text
-com.yourcompany.yourapp
-```
-
-The package name becomes both the Android `namespace` and `applicationId`, so choose it carefully before publishing the app.
-
-## Workflow Permissions
-
-The workflow declares:
-
-```yaml
-permissions:
-  contents: write
-```
-
-This allows the workflow to commit the generated project files and push them back to the repository.
-
-## Branch Protection
-
-If the target branch is protected, the push from `GITHUB_TOKEN` may be rejected. To fix this, either:
-
-- Allow GitHub Actions to bypass the branch protection rule.
-- Run the workflow on an unprotected branch.
-- Change the workflow to open a pull request instead of pushing directly.
-
-## Customizing the Template
-
-The Android and Kotlin versions are defined in:
-
-```text
-.github/actions/scaffold-android/action.yml
-```
-
-Look for:
-
-```kotlin
-id("com.android.application") version "8.7.3"
-id("org.jetbrains.kotlin.android") version "2.0.21"
-```
-
-The Gradle version is set in the same action:
-
-```yaml
-with:
-  gradle-version: '8.9'
-```
-
-Update these versions together and verify that the Android Gradle Plugin, Kotlin plugin, Gradle, and compile SDK versions are compatible.
-
-## Troubleshooting
-
-### The workflow does not appear in the Actions tab
-
-Make sure the workflow file exists at:
-
-```text
-.github/workflows/android-scaffold-build.yml
-```
-
-Also confirm that Actions are enabled under **Settings > Actions > General**.
-
-### The scaffold job fails while pushing
-
-Check branch protection rules and confirm the workflow has:
-
-```yaml
-permissions:
-  contents: write
-```
-
-### The build job cannot find the generated files
-
-The build job checks out the latest branch after the scaffold job commits. Confirm that the scaffold commit succeeded and that the build job uses:
-
-```yaml
-with:
-  ref: ${{ github.ref_name }}
-```
-
-### The APK artifact is missing
-
-Confirm that the Gradle build completed successfully and that this file exists:
+The APK is generated at:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Notes
+## Troubleshooting
 
-- This template generates a minimal app without AndroidX or Compose dependencies.
-- The generated app uses a plain `Activity` and a `TextView`.
-- Re-running the workflow updates the generated project files.
-- The workflow does not create a signed release APK.
+### `ClassNotFoundException: androidx.media3.exoplayer.hls`
+
+Add the HLS dependency and sync Gradle:
+
+```kotlin
+implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+```
+
+### `ClassNotFoundException: androidx.media3.exoplayer.dash`
+
+Add the DASH dependency for `.mpd` streams:
+
+```kotlin
+implementation("androidx.media3:media3-exoplayer-dash:1.4.1")
+```
+
+### The app says the selected file is empty
+
+Make sure the text file contains the URL and nothing else. Avoid saving it as a Word document or PDF.
+
+### The app says the file does not contain a valid HTTP URL
+
+The first characters must be `http://` or `https://`. Do not include a title, quotation marks, or extra text before the URL.
+
+### Playback fails with a network error
+
+- Confirm the phone or emulator has internet access.
+- Open the stream URL in a browser to check that it is reachable.
+- Confirm the stream is publicly accessible or that you have the required authentication token.
+- Check Logcat using the `StreamUrl` tag for the detailed error.
+
+### The stream works in a browser but not in the app
+
+Some websites wrap the video in a webpage. The app needs the direct media stream URL, not the page URL.
+
+For example, use:
+
+```text
+https://example.com/video/playlist.m3u8
+```
+
+Instead of:
+
+```text
+https://example.com/watch/my-video
+```
+
+### Buttons remain visible during playback
+
+The buttons hide when the player reports that playback has started. During initial buffering, they may remain visible briefly. If playback never starts, check Logcat for a player error.
+
+### System bars reappear
+
+Swipe them away or switch away from the app and back. The activity hides them again when it regains focus.
+
+## Security notes
+
+- Only play streams you are authorized to access.
+- Avoid using plain HTTP streams on untrusted networks.
+- Do not hard-code private tokens or credentials in the source code or README.
+- The sample URL in this repository is a public test stream and is not affiliated with this project.
+
+## License
+
+This project is provided for educational purposes. Add your preferred license file if you plan to distribute it publicly.
