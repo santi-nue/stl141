@@ -14,12 +14,27 @@
         app:show_buffering="when_playing"
         app:resize_mode="fit" />
 
-    <Button
-        android:id="@+id/selectFileButton"
+    <LinearLayout
+        android:id="@+id/buttonContainer"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
         android:layout_margin="16dp"
-        android:text="@string/select_url_file" />
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/manualUrlButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/enter_url" />
+
+        <Button
+            android:id="@+id/selectFileButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/select_url_file" />
+
+    </LinearLayout>
 
 </FrameLayout>
