@@ -4,10 +4,14 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.widget.Button
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -18,6 +22,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var playerView: PlayerView
     private lateinit var player: ExoPlayer
+    private lateinit var selectFileButton: Button
 
     private val preferences by lazy {
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -37,13 +42,30 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // Allow the video to fill the whole screen.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        hideSystemBars()
+
         playerView = findViewById(R.id.playerView)
+        selectFileButton = findViewById(R.id.selectFileButton)
+
         player = ExoPlayer.Builder(this).build()
         playerView.player = player
 
         player.addListener(object : Player.Listener {
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Hide the button while video is playing.
+                selectFileButton.visibility =
+                    if (isPlaying) View.GONE else View.VISIBLE
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 Log.e("StreamUrl", "Playback failed", error)
+
+                // Show the button again if playback fails.
+                selectFileButton.visibility = View.VISIBLE
+
                 Toast.makeText(
                     this@MainActivity,
                     "Playback failed: ${error.errorCodeName}",
@@ -52,11 +74,33 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        findViewById<Button>(R.id.selectFileButton).setOnClickListener {
+        selectFileButton.setOnClickListener {
             openDocumentLauncher.launch(arrayOf("text/plain"))
         }
 
         playSavedUrl()
+    }
+
+    private fun hideSystemBars() {
+        val controller = WindowCompat.getInsetsController(
+            window,
+            window.decorView
+        )
+
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+
+        // Hide the bars again after returning from the file picker
+        // or after the user swipes them into view.
+        if (hasFocus) {
+            hideSystemBars()
+        }
     }
 
     private fun loadUrlFileAndSave(uri: Uri) {
@@ -119,6 +163,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun playUrl(url: String) {
         try {
+            // Hide the button as soon as playback is requested.
+            selectFileButton.visibility = View.GONE
+
             val mediaItem = MediaItem.fromUri(url)
 
             player.setMediaItem(mediaItem)
@@ -127,6 +174,9 @@ class MainActivity : AppCompatActivity() {
 
         } catch (e: Exception) {
             Log.e("StreamUrl", "Could not start playback", e)
+
+            selectFileButton.visibility = View.VISIBLE
+
             Toast.makeText(
                 this,
                 "Could not start playback: ${e.message}",
