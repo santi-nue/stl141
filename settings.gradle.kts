@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "simplevideoplayer"
+rootProject.name = "VideoStreamPlayer"
 include(":app")
