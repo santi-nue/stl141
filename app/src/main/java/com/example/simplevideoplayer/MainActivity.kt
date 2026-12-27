@@ -1,14 +1,16 @@
 package com.example.simplevideoplayer
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.widget.Button
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 
@@ -25,8 +27,9 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            rememberUri(uri)
-            loadStreamUrlFromUri(uri)
+            loadUrlFileAndSave(uri)
+        } else {
+            Toast.makeText(this, "No file selected", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -38,59 +41,34 @@ class MainActivity : AppCompatActivity() {
         player = ExoPlayer.Builder(this).build()
         playerView.player = player
 
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                Log.e("StreamUrl", "Playback failed", error)
+                Toast.makeText(
+                    this@MainActivity,
+                    "Playback failed: ${error.errorCodeName}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        })
+
         findViewById<Button>(R.id.selectFileButton).setOnClickListener {
             openDocumentLauncher.launch(arrayOf("text/plain"))
         }
 
-        restoreSavedFile()
+        playSavedUrl()
     }
 
-    private fun rememberUri(uri: Uri) {
+    private fun loadUrlFileAndSave(uri: Uri) {
         try {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (e: SecurityException) {
-            e.printStackTrace()
-            Toast.makeText(
-                this,
-                "Could not keep permanent access to this file",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-
-        preferences.edit()
-            .putString(KEY_STREAM_FILE_URI, uri.toString())
-            .apply()
-    }
-
-    private fun restoreSavedFile() {
-        val savedUri = preferences.getString(KEY_STREAM_FILE_URI, null)
-            ?: return
-
-        try {
-            loadStreamUrlFromUri(Uri.parse(savedUri))
-        } catch (e: Exception) {
-            e.printStackTrace()
-            Toast.makeText(
-                this,
-                "The saved file is no longer available. Select it again.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
-    private fun loadStreamUrlFromUri(uri: Uri) {
-        try {
-            val streamUrl = contentResolver
+            val url = contentResolver
                 .openInputStream(uri)
                 ?.bufferedReader()
                 ?.use { reader -> reader.readText() }
                 ?.trim()
                 .orEmpty()
 
-            if (streamUrl.isBlank()) {
+            if (url.isBlank()) {
                 Toast.makeText(
                     this,
                     "The selected file is empty",
@@ -99,17 +77,59 @@ class MainActivity : AppCompatActivity() {
                 return
             }
 
-            val mediaItem = MediaItem.fromUri(streamUrl)
+            if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                Toast.makeText(
+                    this,
+                    "The file does not contain a valid HTTP URL",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+
+            preferences.edit()
+                .putString(KEY_STREAM_URL, url)
+                .apply()
+
+            playUrl(url)
+
+        } catch (e: Exception) {
+            Log.e("StreamUrl", "Could not read selected file", e)
+            Toast.makeText(
+                this,
+                "Could not read the selected file: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun playSavedUrl() {
+        val savedUrl = preferences.getString(KEY_STREAM_URL, null)
+
+        if (savedUrl.isNullOrBlank()) {
+            Toast.makeText(
+                this,
+                "No saved URL. Select a URL file.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        playUrl(savedUrl)
+    }
+
+    private fun playUrl(url: String) {
+        try {
+            val mediaItem = MediaItem.fromUri(url)
 
             player.setMediaItem(mediaItem)
             player.prepare()
             player.playWhenReady = true
 
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("StreamUrl", "Could not start playback", e)
             Toast.makeText(
                 this,
-                "Could not read the saved stream URL file",
+                "Could not start playback: ${e.message}",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -139,6 +159,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val PREFS_NAME = "video_stream_preferences"
-        private const val KEY_STREAM_FILE_URI = "stream_file_uri"
+        private const val KEY_STREAM_URL = "stream_url"
     }
 }
